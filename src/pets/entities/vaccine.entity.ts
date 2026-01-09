@@ -1,5 +1,5 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
-import { Pet } from './pet.entity'; // Pet'in bulunduğu yolu doğru verdiğinden emin ol
+import { Pet } from './pet.entity';
 
 @Entity('vaccines')
 export class Vaccine {
@@ -15,7 +15,6 @@ export class Vaccine {
     @Column({ default: 'Bekliyor' })
     status: string;
 
-    // ManyToOne: Birçok aşı bir hayvana ait olabilir.
     @ManyToOne(() => Pet, (pet) => pet.vaccines)
     pet: Pet;
 }

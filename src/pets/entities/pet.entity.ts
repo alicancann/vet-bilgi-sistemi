@@ -30,14 +30,12 @@ export class Pet {
     @JoinColumn({ name: 'ownerId' })
     owner: User;
 
-    // Aşı İlişkisi
     @ManyToOne(() => User, (user) => user.pets)
     user: User;
 
     @OneToMany(() => MedicalRecord, (record) => record.pet)
     medicalRecords: MedicalRecord[];
 
-    // Eğer aşılar için hala hata alıyorsan bunu da ekle:
     @OneToMany(() => Vaccine, (vaccine) => vaccine.pet)
     vaccines: Vaccine[];
 }

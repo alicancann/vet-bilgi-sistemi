@@ -18,21 +18,19 @@ export class AuthService {
             throw new BadRequestException('Bu e-posta zaten kayıtlı!');
         }
 
-        // --- ROL STANDARTLAŞTIRMA VE VETCODE MANTIĞI ---
-        // Eğer kullanıcı 'pet_owner' olarak gelirse bunu 'owner' olarak düzeltiyoruz
         let finalRole = role;
         if (role === 'pet_owner') {
             finalRole = 'owner';
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+        // DİKKAT: Buradaki hashedPassword satırını sildik! 
+        // Şifreyi UsersService.create kendi içinde hashleyeceği için 
+        // buraya sadece düz şifreyi (password) gönderiyoruz.
 
-        // Kullanıcıyı oluştururken düzenlenmiş verileri gönderiyoruz
         const newUser = await this.usersService.create({
             ...registerDto,
-            password: hashedPassword,
-            role: finalRole, // Standart rol (owner veya vet)
-            // Sadece veterinerse vetCode ekle, değilse null bırak
+            password: password, // Düz şifre gidiyor, UsersService bunu şifreleyecek
+            role: finalRole,
             vetCode: finalRole === 'vet' ? vetCode : null,
         });
 
@@ -54,11 +52,10 @@ export class AuthService {
 
         let isMatch = false;
 
-        // BCrypt hash kontrolü
+        // Bcrypt ile başlayanları güvenli kontrol et, diğerlerini düz metin bak
         if (user.password.startsWith('$2b$')) {
             isMatch = await bcrypt.compare(password, user.password);
         } else {
-            // Eski tip düz metin şifre kontrolü
             isMatch = user.password === password;
         }
 
@@ -66,7 +63,6 @@ export class AuthService {
             throw new UnauthorizedException('Şifre yanlış!');
         }
 
-        // Token içine rol bilgisini de ekliyoruz
         const payload = { email: user.email, sub: user.id, role: user.role };
 
         return {

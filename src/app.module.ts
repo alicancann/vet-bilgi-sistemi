@@ -4,16 +4,15 @@ import { PetsModule } from './pets/pets.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 
-// Entity Importları
 import { User } from './users/entities/user.entity';
 import { Pet } from './pets/entities/pet.entity';
 import { Vaccine } from './pets/entities/vaccine.entity';
-import { MedicalRecord } from './pets/entities/medical-record.entity'; // Yolun doğruluğundan emin ol
+import { MedicalRecord } from './pets/entities/medical-record.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot({
-      type: 'mssql', // Microsoft SQL Server kullandığın için burası doğru
+      type: 'mssql',
       host: 'localhost',
       port: 1433,
       database: 'PetNabizDB',
@@ -23,15 +22,12 @@ import { MedicalRecord } from './pets/entities/medical-record.entity'; // Yolun 
         encrypt: false,
         trustServerCertificate: true,
       },
-      // Tüm tabloların burada listelenmesi şart:
       entities: [User, Pet, Vaccine, MedicalRecord],
-      synchronize: true, // Geliştirme aşamasında tabloların otomatik oluşmasını sağlar
+      synchronize: true,
     }),
     UsersModule,
     AuthModule,
     PetsModule,
-    // Eğer HealthRecordsModule ile MedicalRecord aynı şeyi yapıyorsa 
-    // çakışma olmaması için birini tercih etmelisin.
   ],
 })
 export class AppModule { }

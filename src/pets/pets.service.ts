@@ -1,25 +1,23 @@
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DeepPartial } from 'typeorm';
 import { Pet } from './entities/pet.entity';
 import { MedicalRecord } from './entities/medical-record.entity';
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Vaccine } from './entities/vaccine.entity';
 
 @Injectable()
 export class PetsService {
     constructor(
         @InjectRepository(Pet) private petsRepository: Repository<Pet>,
         @InjectRepository(MedicalRecord) private medicalRecordsRepository: Repository<MedicalRecord>,
+        @InjectRepository(Vaccine) private vaccineRepository: Repository<Vaccine>,
     ) { }
 
     async findAll(user: any) {
         if (!user) return [];
-
         if (user.role === 'vet') {
-            return this.petsRepository.find({
-                relations: ['medicalRecords', 'user'],
-            });
+            return this.petsRepository.find({ relations: ['medicalRecords', 'user'] });
         }
-
         return this.petsRepository.find({
             where: { user: { id: user.id } } as any,
             relations: ['medicalRecords', 'user'],
@@ -31,70 +29,68 @@ export class PetsService {
             where: { id: id },
             relations: ['medicalRecords', 'user']
         });
-
         if (!pet) throw new NotFoundException('Hayvan bulunamadı.');
-
-        if (user.role === 'vet') {
-            return pet;
-        }
-
-        if (pet.user && pet.user.id !== user.id) {
-            throw new UnauthorizedException('Bu hayvanın bilgilerini görme yetkiniz yok.');
-        }
-
-        return pet;
+        if (user.role === 'vet' || (pet.user && pet.user.id === user.id)) return pet;
+        throw new UnauthorizedException('Yetkiniz yok.');
     }
 
     async addMedicalRecord(petId: number, data: any, user: any) {
-        // findOne ile yetki kontrolü yapılır
-        const pet = await this.findOne(petId, user);
+
+        if (user.role !== 'vet') throw new UnauthorizedException('Sadece veteriner ekleyebilir.');
+
+        const pet = await this.petsRepository.findOne({ where: { id: petId } });
+        if (!pet) throw new NotFoundException('Hayvan bulunamadı.');
 
         const weightValue = data.weightAtTime ? parseFloat(data.weightAtTime) : null;
 
         const recordData: DeepPartial<MedicalRecord> = {
-            // Frontend'den gelen 'type' verisini olduğu gibi ama temizleyerek alıyoruz
             type: data.type ? data.type.trim() : 'Ziyaret',
             description: data.description,
+            petId: petId,
+            weightAtTime: weightValue,
             fileUrl: data.fileUrl || null,
-            weightAtTime: (weightValue === null || isNaN(weightValue)) ? null : weightValue,
-            pet: pet,
-            // Kayıt anında tarih hatası oluşmaması için garantiye alıyoruz
-            createdAt: data.createdAt ? new Date(data.createdAt) : new Date()
+            createdAt: new Date()
         };
 
         const newRecord = this.medicalRecordsRepository.create(recordData);
         const savedRecord = await this.medicalRecordsRepository.save(newRecord);
 
-        // Kayıt başarılıysa kilo bilgisini ana tabloda güncelle
-        if (weightValue !== null && !isNaN(weightValue)) {
-            pet.weight = weightValue.toString();
-            await this.petsRepository.save(pet);
+        if (String(data.type).toLowerCase().trim() === 'aşı') {
+            await this.vaccineRepository.save({
+                name: data.description || 'Genel Aşı',
+                periodMonths: 0,
+                date: new Date().toISOString().split('T')[0],
+                pet: { id: petId }
+            });
+        }
+
+        if (weightValue !== null) {
+            await this.petsRepository.update(petId, { weight: weightValue.toString() });
         }
 
         return savedRecord;
     }
 
     async getMedicalRecords(petId: number, type?: string) {
-        const where: any = { pet: { id: petId } };
+        const where: any = { petId: petId };
         if (type) where.type = type;
-
-        return this.medicalRecordsRepository.find({
-            where,
-            order: { createdAt: 'DESC' }
-        });
+        return this.medicalRecordsRepository.find({ where, order: { id: 'DESC' } });
     }
 
-    async update(id: number, updatePetDto: any, user: any) {
-        await this.findOne(id, user);
-        await this.petsRepository.update(id, updatePetDto);
-        return this.findOne(id, user);
+    async deleteMedicalRecord(recordId: number, user: any) {
+        if (user.role !== 'vet') throw new UnauthorizedException('Yetki yok.');
+        await this.medicalRecordsRepository.delete(recordId);
+        return { message: 'Silindi' };
     }
 
     async create(createPetDto: any, user: any) {
-        const newPet = this.petsRepository.create({
-            ...createPetDto,
-            user: user
-        });
+        const newPet = this.petsRepository.create({ ...createPetDto, user: user });
         return this.petsRepository.save(newPet);
+    }
+
+    async update(id: number, updatePetDto: any, user: any) {
+        if (user.role !== 'vet') throw new UnauthorizedException('Yetki yok.');
+        await this.petsRepository.update(id, updatePetDto);
+        return this.findOne(id, user);
     }
 }

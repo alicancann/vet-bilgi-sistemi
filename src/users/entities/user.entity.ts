@@ -15,15 +15,12 @@ export class User {
     @Column()
     password: string;
 
-    // ROL ALANI: 'pet_owner' yerine 'owner' olarak güncellendi
     @Column({ default: 'owner' })
     role: string;
 
-    // VETERİNER KODU: Sadece veterinerler için dolu, diğerleri için boş (null) kalabilir
     @Column({ nullable: true })
     vetCode: string;
 
-    // Bir kullanıcının birden fazla hayvanı olabilir (Bire-Çok İlişkisi)
-    @OneToMany(() => Pet, (pet) => pet.user) // pet.owner yerine pet.user olarak güncelledik (isimlendirme uyumu için)
+    @OneToMany(() => Pet, (pet) => pet.user)
     pets: Pet[];
 }
